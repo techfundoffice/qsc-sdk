@@ -1,0 +1,7 @@
+node_modules/
+packages/ts/dist/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+.venv/

@@ -1,0 +1,46 @@
+{
+  "name": "@qsc/sdk",
+  "version": "0.1.0",
+  "description": "Developer SDK and CLI for QSC (Quantum Solution Coin) Mainnet, chain ID 7217",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "qsc": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "prepack": "npm run build"
+  },
+  "keywords": [
+    "qsc",
+    "quantum-solution-coin",
+    "qrvm",
+    "post-quantum",
+    "rpc"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/techfundoffice/qsc-sdk.git",
+    "directory": "packages/ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "typescript": "^7.1.2"
+  }
+}
