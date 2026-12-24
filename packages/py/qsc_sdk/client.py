@@ -7,8 +7,8 @@ from typing import Any, Iterable, Optional, Union
 
 from .address import to_checksum_address
 
-MAINNET_RPC_URL = "https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/rpc/mainnet"
-VALIDATORS_STATUS_URL = "https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/data/validators-status.json"
+MAINNET_RPC_URL = "https://quantumsolutioncoin.com/rpc/mainnet"
+VALIDATORS_STATUS_URL = "https://quantumsolutioncoin.com/data/validators-status.json"
 MAINNET_CHAIN_ID = 7217
 QSC_DECIMALS = 18
 PLANCK_PER_QSC = 10 ** 18

@@ -11,10 +11,10 @@ Two packages with the same API and CLI:
 
 ## Live endpoints
 
-- Mainnet JSON-RPC: `https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/rpc/mainnet`
-- Validator status: `https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/data/validators-status.json`
-- RPC reference: `https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/docs/rpc.html`
-- Security & contract verification hub: `https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/security`
+- Mainnet JSON-RPC: `https://quantumsolutioncoin.com/rpc/mainnet`
+- Validator status: `https://quantumsolutioncoin.com/data/validators-status.json`
+- RPC reference: `https://quantumsolutioncoin.com/docs/rpc.html`
+- Security & contract verification hub: `https://quantumsolutioncoin.com/security`
 
 ## Address rules
 
@@ -98,7 +98,7 @@ Options: `--json` for JSON output, `--rpc <url>` (or `QSC_RPC_URL`) to use anoth
 | QSCStarkVerifier | `QDC5dE9A059dC41771ac4d16712De9c25C75121B3fdBE124045C0137248D356df2089CB0ba6E9c02928903D6E9da3461811DA38565022125De9B87d87D0c9dF51` | 18887 B | `5cb6fa2df2a9172629f2811d92a444376b442dfd538e8c603ec2a34e024170b7` |
 | Base wQSC (Base, chain 8453) | `0x887a50B44938365C64A03291736d0b128C3130ED` | 4178 B | `789d4c3726a40645eda7ba1a62508654ff9b25606b53f1d94efa7d32549b5517` |
 
-`verify-contracts` fetches each Mainnet contract's runtime code with `eth_getCode` and compares SHA-256 against the table above (the same hashes as the [/security](https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/security) hub).
+`verify-contracts` fetches each Mainnet contract's runtime code with `eth_getCode` and compares SHA-256 against the table above (the same hashes as the [/security](https://quantumsolutioncoin.com/security) hub).
 
 Hyperion selectors used by the SDK:
 

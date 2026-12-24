@@ -19,7 +19,7 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://github.com/techfundoffice/qsc-sdk"
-Security = "https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/security"
+Security = "https://quantumsolutioncoin.com/security"
 
 [project.scripts]
 qsc = "qsc_sdk.__main__:main"

@@ -4,8 +4,8 @@
 
 Please report security issues privately by email to **cloudcomputerai.com@gmail.com**. Do not open public GitHub issues for suspected vulnerabilities. Include steps to reproduce and the affected package/version where possible.
 
-- Public security & contract-verification hub: https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/security
-- security.txt: https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/.well-known/security.txt
+- Public security & contract-verification hub: https://quantumsolutioncoin.com/security
+- security.txt: https://quantumsolutioncoin.com/.well-known/security.txt
 
 ## Scope and notes
 

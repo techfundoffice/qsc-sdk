@@ -1,9 +1,9 @@
 import { toChecksumAddress } from "./address.js";
 
 /** Public QSC Mainnet (chain ID 7217) JSON-RPC gateway. */
-export const MAINNET_RPC_URL = "https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/rpc/mainnet";
+export const MAINNET_RPC_URL = "https://quantumsolutioncoin.com/rpc/mainnet";
 /** Public validator status snapshot (JSON). */
-export const VALIDATORS_STATUS_URL = "https://quantum-solution-coin-explorer.webmaster-bc8.workers.dev/data/validators-status.json";
+export const VALIDATORS_STATUS_URL = "https://quantumsolutioncoin.com/data/validators-status.json";
 export const MAINNET_CHAIN_ID = 7217;
 /** 1 QSC = 10^18 of the smallest unit. */
 export const QSC_DECIMALS = 18;
