@@ -1,0 +1,242 @@
+// SPDX-License-Identifier: GPL-3.0
+// Quantum Solution Coin (QSC) — Quantum-Safe Vault (Mainnet, chain 7217).
+// Two-step delayed withdrawals + separate backup key that can cancel a pending
+// withdrawal and sweep funds ONLY to an immutable owner-preset safe address.
+// Unaudited — internally reviewed and tested only.
+pragma hyperion >=0.3.0;
+
+contract QuantumVault {
+    uint public constant MIN_DELAY = 15;          // 15 seconds (use hours/days for real funds)
+    uint public constant MAX_DELAY = 365 days;    // 31,536,000 seconds
+
+    struct PendingWithdrawal {
+        bool active;
+        address to;
+        uint amount;
+        uint unlockAt;
+    }
+
+    struct Vault {
+        bool exists;
+        address owner;
+        address backupKey;
+        address safeAddress;
+        uint delay;
+        uint balance;
+        PendingWithdrawal pending;
+    }
+
+    uint private _locked;
+    uint public vaultCount;
+    mapping(uint => Vault) private _vaults;
+    mapping(address => uint[]) private _ownerVaults;
+    mapping(address => uint[]) private _backupVaults;
+
+    event VaultCreated(
+        uint indexed vaultId,
+        address indexed owner,
+        address indexed backupKey,
+        address safeAddress,
+        uint delay,
+        uint initialDeposit
+    );
+    event Deposited(uint indexed vaultId, address indexed from, uint amount, uint newBalance);
+    event WithdrawalRequested(uint indexed vaultId, address indexed to, uint amount, uint unlockAt);
+    event WithdrawalCancelled(uint indexed vaultId, address indexed cancelledBy);
+    event WithdrawalExecuted(uint indexed vaultId, address indexed to, uint amount);
+    event EmergencySwept(uint indexed vaultId, address indexed safeAddress, uint amount, address indexed triggeredBy);
+
+    modifier nonReentrant() {
+        require(_locked == 0, "reentrant call");
+        _locked = 1;
+        _;
+        _locked = 0;
+    }
+
+    receive() external payable {
+        revert("use deposit(vaultId)");
+    }
+
+    fallback() external payable {
+        revert("unknown call");
+    }
+
+    /// Create a new vault with immutable owner, backupKey, safeAddress, and withdrawal delay.
+    /// Optionally accepts an initial QSC deposit via msg.value.
+    function createVault(
+        address backupKey,
+        address safeAddress,
+        uint delay
+    ) external payable nonReentrant returns (uint vaultId) {
+        require(backupKey != address(0), "backupKey zero");
+        require(safeAddress != address(0), "safeAddress zero");
+        require(backupKey != msg.sender, "backupKey cannot be owner");
+        require(safeAddress != msg.sender, "safeAddress cannot be owner");
+        require(safeAddress != backupKey, "safeAddress cannot be backupKey");
+        require(delay >= MIN_DELAY && delay <= MAX_DELAY, "delay out of range");
+
+        vaultId = ++vaultCount;
+        Vault storage v = _vaults[vaultId];
+        v.exists = true;
+        v.owner = msg.sender;
+        v.backupKey = backupKey;
+        v.safeAddress = safeAddress;
+        v.delay = delay;
+        v.balance = msg.value;
+
+        _ownerVaults[msg.sender].push(vaultId);
+        _backupVaults[backupKey].push(vaultId);
+
+        emit VaultCreated(vaultId, msg.sender, backupKey, safeAddress, delay, msg.value);
+        if (msg.value > 0) {
+            emit Deposited(vaultId, msg.sender, msg.value, msg.value);
+        }
+    }
+
+    /// Deposit QSC into an existing vault. Anyone may top up an existing vault.
+    function deposit(uint vaultId) external payable nonReentrant {
+        Vault storage v = _vaults[vaultId];
+        require(v.exists, "vault does not exist");
+        require(msg.value > 0, "zero deposit");
+        v.balance += msg.value;
+        emit Deposited(vaultId, msg.sender, msg.value, v.balance);
+    }
+
+    /// Step 1 of withdrawal: owner requests a withdrawal, starting the delay timer.
+    function requestWithdrawal(
+        uint vaultId,
+        address to,
+        uint amount
+    ) external nonReentrant {
+        Vault storage v = _vaults[vaultId];
+        require(v.exists, "vault does not exist");
+        require(msg.sender == v.owner, "only owner");
+        require(!v.pending.active, "withdrawal already pending");
+        require(to != address(0), "to zero");
+        require(amount > 0 && amount <= v.balance, "bad amount");
+
+        uint unlockAt = block.timestamp + v.delay;
+        v.pending.active = true;
+        v.pending.to = to;
+        v.pending.amount = amount;
+        v.pending.unlockAt = unlockAt;
+
+        emit WithdrawalRequested(vaultId, to, amount, unlockAt);
+    }
+
+    /// Cancel an active pending withdrawal. Callable by owner OR backupKey.
+    function cancelWithdrawal(uint vaultId) external nonReentrant {
+        Vault storage v = _vaults[vaultId];
+        require(v.exists, "vault does not exist");
+        require(msg.sender == v.owner || msg.sender == v.backupKey, "only owner or backup");
+        require(v.pending.active, "no pending withdrawal");
+
+        v.pending.active = false;
+        v.pending.to = address(0);
+        v.pending.amount = 0;
+        v.pending.unlockAt = 0;
+
+        emit WithdrawalCancelled(vaultId, msg.sender);
+    }
+
+    /// Step 2 of withdrawal: owner executes after block.timestamp >= unlockAt.
+    function executeWithdrawal(uint vaultId) external nonReentrant {
+        Vault storage v = _vaults[vaultId];
+        require(v.exists, "vault does not exist");
+        require(msg.sender == v.owner, "only owner");
+        require(v.pending.active, "no pending withdrawal");
+        require(block.timestamp >= v.pending.unlockAt, "delay not elapsed");
+
+        address to = v.pending.to;
+        uint amt = v.pending.amount;
+        require(amt > 0 && amt <= v.balance, "insufficient balance");
+
+        // Effects before interaction
+        v.pending.active = false;
+        v.pending.to = address(0);
+        v.pending.amount = 0;
+        v.pending.unlockAt = 0;
+        v.balance -= amt;
+
+        emit WithdrawalExecuted(vaultId, to, amt);
+
+        (bool ok, ) = to.call{value: amt}("");
+        require(ok, "transfer failed");
+    }
+
+    /// Emergency defense / recovery: backupKey cancels any pending withdrawal and sweeps
+    /// the entire vault balance ONLY to the immutable safeAddress preset by the owner.
+    function emergencySweep(uint vaultId) external nonReentrant {
+        Vault storage v = _vaults[vaultId];
+        require(v.exists, "vault does not exist");
+        require(msg.sender == v.backupKey, "only backupKey");
+
+        uint amt = v.balance;
+        require(amt > 0, "empty vault");
+
+        bool hadPending = v.pending.active;
+        // Effects before interaction
+        v.pending.active = false;
+        v.pending.to = address(0);
+        v.pending.amount = 0;
+        v.pending.unlockAt = 0;
+        v.balance = 0;
+
+        if (hadPending) {
+            emit WithdrawalCancelled(vaultId, msg.sender);
+        }
+        emit EmergencySwept(vaultId, v.safeAddress, amt, msg.sender);
+
+        (bool ok, ) = v.safeAddress.call{value: amt}("");
+        require(ok, "sweep transfer failed");
+    }
+
+    /// Read full vault state in one call.
+    function getVault(uint vaultId)
+        external
+        view
+        returns (
+            bool exists,
+            address owner,
+            address backupKey,
+            address safeAddress,
+            uint delay,
+            uint balance,
+            bool pendingActive,
+            address pendingTo,
+            uint pendingAmount,
+            uint pendingUnlockAt
+        )
+    {
+        Vault storage v = _vaults[vaultId];
+        return (
+            v.exists,
+            v.owner,
+            v.backupKey,
+            v.safeAddress,
+            v.delay,
+            v.balance,
+            v.pending.active,
+            v.pending.to,
+            v.pending.amount,
+            v.pending.unlockAt
+        );
+    }
+
+    /// Seconds remaining until a pending withdrawal unlocks (0 if unlocked or inactive).
+    function timeUntilUnlock(uint vaultId) external view returns (uint) {
+        Vault storage v = _vaults[vaultId];
+        if (!v.exists || !v.pending.active || block.timestamp >= v.pending.unlockAt) {
+            return 0;
+        }
+        return v.pending.unlockAt - block.timestamp;
+    }
+
+    function getOwnerVaults(address owner) external view returns (uint[] memory) {
+        return _ownerVaults[owner];
+    }
+
+    function getBackupVaults(address backupKey) external view returns (uint[] memory) {
+        return _backupVaults[backupKey];
+    }
+}

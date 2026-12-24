@@ -112,3 +112,7 @@ QSC has **no external third-party audit yet**. The contract hashes above come fr
 ## License
 
 [MIT](LICENSE)
+
+## QuantumVault source
+
+The QuantumVault Hyperion source and bytecode verification notes are in [contracts/quantum-vault](contracts/quantum-vault/README.md).

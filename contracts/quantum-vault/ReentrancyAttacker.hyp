@@ -1,0 +1,62 @@
+// SPDX-License-Identifier: GPL-3.0
+// Test-only reentrancy attacker contract for QuantumVault unit tests.
+pragma hyperion >=0.3.0;
+
+interface IQuantumVault {
+    function createVault(address backupKey, address safeAddress, uint delay) external payable returns (uint);
+    function requestWithdrawal(uint vaultId, address to, uint amount) external;
+    function executeWithdrawal(uint vaultId) external;
+    function emergencySweep(uint vaultId) external;
+}
+
+contract ReentrancyAttacker {
+    IQuantumVault public vault;
+    uint public targetVaultId;
+    uint8 public mode; // 1 = reenter executeWithdrawal, 2 = reenter emergencySweep
+    bool public reentryAttempted;
+    bool public reentrySucceeded;
+
+    constructor(address vaultAddr) {
+        vault = IQuantumVault(vaultAddr);
+    }
+
+    function setupAsOwner(address backupKey, address safeAddress, uint delay) external payable returns (uint) {
+        targetVaultId = vault.createVault{value: msg.value}(backupKey, safeAddress, delay);
+        return targetVaultId;
+    }
+
+    function requestToSelf(uint amount) external {
+        vault.requestWithdrawal(targetVaultId, address(this), amount);
+    }
+
+    function attackExecute() external {
+        mode = 1;
+        reentryAttempted = false;
+        reentrySucceeded = false;
+        vault.executeWithdrawal(targetVaultId);
+    }
+
+    function setSweepTarget(uint vaultId) external {
+        targetVaultId = vaultId;
+        mode = 2;
+        reentryAttempted = false;
+        reentrySucceeded = false;
+    }
+
+    receive() external payable {
+        if (!reentryAttempted) {
+            reentryAttempted = true;
+            if (mode == 1) {
+                (bool ok, ) = address(vault).call(
+                    abi.encodeWithSignature("executeWithdrawal(uint512)", targetVaultId)
+                );
+                if (ok) reentrySucceeded = true;
+            } else if (mode == 2) {
+                (bool ok, ) = address(vault).call(
+                    abi.encodeWithSignature("emergencySweep(uint512)", targetVaultId)
+                );
+                if (ok) reentrySucceeded = true;
+            }
+        }
+    }
+}
